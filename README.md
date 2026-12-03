@@ -64,6 +64,8 @@ bluecore work view https://dev.bcld.info/works/d18a81bf-42ac-4ee5-b71b-b9de61833
 bluecore search moon
 bluecore search moon --type works --all
 bluecore search '"le mal joli"'          # quoted: match the words in order
+bluecore search --scope identifier isbn:9780140449112
+bluecore search --scope title moon
 
 # Read
 bluecore work view <uuid-or-uri>
@@ -339,6 +341,14 @@ you reach them, so this is safe on a large result set:
 ```python
 for result in client.search("moon"):
     print(result["uri"])
+```
+
+Use `scope="title"` to search titles, or `scope="identifier"` for an exact
+identifier lookup. Prefix an identifier with `isbn:`, `issn:`, `lccn:`, or
+`doi:` to restrict the identifier type:
+
+```python
+results = client.search("isbn:9780140449112", scope="identifier")
 ```
 
 Work a page at a time when you'd rather control the fetching:

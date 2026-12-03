@@ -6,7 +6,7 @@ from typing import Annotated
 
 import typer
 
-from bluecore_client import SearchType
+from bluecore_client import SearchScope, SearchType
 from bluecore_client.cli import paging, ui
 from bluecore_client.cli.context import client, die
 from bluecore_client.errors import BluecoreError
@@ -25,6 +25,12 @@ def register(app: typer.Typer) -> None:
             SearchType,
             typer.Option("--type", "-t", help="Restrict to hubs, works, or instances"),
         ] = SearchType.ALL,
+        scope: Annotated[
+            SearchScope,
+            typer.Option(
+                "--scope", "-s", help="Search all fields, titles, or identifiers"
+            ),
+        ] = SearchScope.ALL,
         limit: Annotated[
             int, typer.Option("--limit", "-n", help="Maximum results to show")
         ] = DEFAULT_SHOW,
@@ -46,7 +52,7 @@ def register(app: typer.Typer) -> None:
 
         try:
             paging.stream(
-                client().search(query, type=type, limit=size),
+                client().search(query, type=type, scope=scope, limit=size),
                 all=all,
                 limit=limit,
                 emit=lambda item: records.add(_uri_of(item), _title_of(item)),

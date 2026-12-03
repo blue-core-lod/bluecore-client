@@ -4,7 +4,8 @@ import json
 
 import pytest
 
-from bluecore_client.errors import BluecoreError
+from bluecore_client import SearchScope
+from bluecore_client.errors import BluecoreError, ValidationError
 from tests.conftest import API_URL
 
 WORK_GRAPH = {
@@ -225,6 +226,46 @@ class TestSearch:
         list(client.search("emma", type=SearchType.WORKS))
 
         assert "type=works" in str(httpx_mock.get_requests()[-1].url)
+
+    @pytest.mark.parametrize("scope", ["all", SearchScope.ALL])
+    def test_explicit_all_scope_is_omitted(self, httpx_mock, client, scope):
+        httpx_mock.add_response(
+            url=f"{API_URL}/search/?q=emma&type=all&limit=20&offset=0",
+            json={"results": [], "total": 0},
+        )
+
+        assert list(client.search("emma", scope=scope)) == []
+
+    @pytest.mark.parametrize("scope", ["identifier", "title", SearchScope.IDENTIFIER])
+    def test_scope_is_sent_on_every_page(self, httpx_mock, client, scope):
+        for offset in range(2):
+            httpx_mock.add_response(
+                url=f"{API_URL}/search/?q=emma&type=all&scope={scope}&limit=1&offset={offset}",
+                json={"results": [{"uri": f"w{offset}"}], "total": 2},
+            )
+
+        assert [r["uri"] for r in client.search("emma", scope=scope, limit=1)] == [
+            "w0",
+            "w1",
+        ]
+
+    @pytest.mark.parametrize("parameter", ["type", "scope"])
+    def test_invalid_search_parameter_is_rejected_by_api(
+        self, httpx_mock, client, parameter
+    ):
+        query = (
+            "q=emma&type=invalid"
+            if parameter == "type"
+            else ("q=emma&type=all&scope=invalid")
+        )
+        httpx_mock.add_response(
+            url=f"{API_URL}/search/?{query}&limit=20&offset=0",
+            status_code=422,
+            json={"detail": [{"loc": ["query", parameter], "msg": "Invalid value"}]},
+        )
+
+        with pytest.raises(ValidationError, match=f"query.{parameter}: Invalid value"):
+            client.search("emma", **{parameter: "invalid"}).first()
 
     def test_a_limit_over_the_apis_cap_fails_before_the_request(self, client):
         with pytest.raises(ValueError, match="100 or less"):

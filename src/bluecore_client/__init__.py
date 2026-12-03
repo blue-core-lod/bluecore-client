@@ -22,7 +22,7 @@ from bluecore_client.errors import (
     ValidationError,
 )
 from bluecore_client.pagination import Page, Pages
-from bluecore_client.resources.search import SearchType
+from bluecore_client.resources.search import SearchScope, SearchType
 
 __all__ = [
     "APIError",
@@ -37,6 +37,7 @@ __all__ = [
     "Pages",
     "PermissionDenied",
     "Redirected",
+    "SearchScope",
     "SearchType",
     "ValidationError",
 ]
