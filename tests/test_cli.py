@@ -374,6 +374,26 @@ class TestTitleExtraction:
 
 
 class TestSearch:
+    @pytest.mark.parametrize("option", ["--scope", "-s"])
+    def test_identifier_scope(self, httpx_mock, token_response, option):
+        token_response()
+        httpx_mock.add_response(
+            url=f"{API_URL}/search/?q=isbn%3A9780140449112&type=all&scope=identifier&limit=20&offset=0",
+            json={"results": [{"uri": "w1"}], "total": 1},
+        )
+
+        result = invoke("search", option, "identifier", "isbn:9780140449112")
+
+        assert result.exit_code == 0, result.output
+        assert "w1" in result.stdout
+
+    def test_invalid_scope_is_rejected(self, httpx_mock):
+        result = invoke("search", "--scope", "invalid", "emma")
+
+        assert result.exit_code != 0
+        assert "invalid" in result.output
+        assert not httpx_mock.get_requests()
+
     def test_search_tabulates_results(self, httpx_mock, token_response):
         token_response()
         httpx_mock.add_response(

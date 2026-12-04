@@ -14,6 +14,14 @@ DEFAULT_SEARCH_LIMIT = 20
 MAX_SEARCH_LIMIT = 100
 
 
+class SearchScope(StrEnum):
+    """Which fields a search should cover, mirroring the API's search scope."""
+
+    ALL = auto()
+    TITLE = auto()
+    IDENTIFIER = auto()
+
+
 class SearchType(StrEnum):
     """Which resource types a search should cover.
 
@@ -42,6 +50,7 @@ class Search(Collection):
         q: str = "",
         *,
         type: SearchType | str = SearchType.ALL,
+        scope: SearchScope | str = SearchScope.ALL,
         limit: int = DEFAULT_SEARCH_LIMIT,
         offset: int = 0,
     ) -> Pages:
@@ -50,14 +59,25 @@ class Search(Collection):
         An empty query matches everything, which -- since the API has no
         collection endpoints for Works and Instances -- is currently the only
         way to enumerate them short of reading the change document feeds.
+
+        ``scope="title"`` searches titles; ``scope="identifier"`` performs an
+        exact identifier lookup, optionally prefixed with e.g. ``isbn:``.
+
+        ``type`` and ``scope`` strings are case-insensitive. Unknown values
+        raise ``ValueError`` before any request is made.
         """
         if limit > MAX_SEARCH_LIMIT:
             raise ValueError(
                 f"limit must be {MAX_SEARCH_LIMIT} or less; the API rejects more"
             )
+        type = SearchType(type.lower())
+        scope = SearchScope(scope.lower())
+        params = {"q": q, "type": str(type)}
+        if scope != SearchScope.ALL:
+            params["scope"] = str(scope)
         return self._paged(
             limit=limit,
             offset=offset,
             path="/search/",
-            params={"q": q, "type": str(type)},
+            params=params,
         )
