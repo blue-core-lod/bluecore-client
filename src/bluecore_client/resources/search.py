@@ -62,11 +62,16 @@ class Search(Collection):
 
         ``scope="title"`` searches titles; ``scope="identifier"`` performs an
         exact identifier lookup, optionally prefixed with e.g. ``isbn:``.
+
+        ``type`` and ``scope`` strings are case-insensitive. Unknown values
+        raise ``ValueError`` before any request is made.
         """
         if limit > MAX_SEARCH_LIMIT:
             raise ValueError(
                 f"limit must be {MAX_SEARCH_LIMIT} or less; the API rejects more"
             )
+        type = SearchType(type.lower())
+        scope = SearchScope(scope.lower())
         params = {"q": q, "type": str(type)}
         if scope != SearchScope.ALL:
             params["scope"] = str(scope)

@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from bluecore_client import SearchScope
-from bluecore_client.errors import BluecoreError, ValidationError
+from bluecore_client import SearchScope, SearchType
+from bluecore_client.errors import BluecoreError
 from tests.conftest import API_URL
 
 WORK_GRAPH = {
@@ -215,19 +215,21 @@ class TestSearch:
 
         assert [r["uri"] for r in client.search("emma")] == ["w1"]
 
-    def test_search_type_narrows_the_results(self, httpx_mock, client):
-        from bluecore_client import SearchType
-
+    @pytest.mark.parametrize(
+        ("search_type", "expected_type"),
+        [(SearchType.WORKS, "works"), ("Works", "works"), ("ALL", "all")],
+    )
+    def test_search_sends_lowercase_type(
+        self, httpx_mock, client, search_type, expected_type
+    ):
         httpx_mock.add_response(
-            url=f"{API_URL}/search/?q=emma&type=works&limit=20&offset=0",
+            url=f"{API_URL}/search/?q=emma&type={expected_type}&limit=20&offset=0",
             json={"results": [], "total": 0},
         )
 
-        list(client.search("emma", type=SearchType.WORKS))
+        assert list(client.search("emma", type=search_type)) == []
 
-        assert "type=works" in str(httpx_mock.get_requests()[-1].url)
-
-    @pytest.mark.parametrize("scope", ["all", SearchScope.ALL])
+    @pytest.mark.parametrize("scope", ["all", "ALL", "All", SearchScope.ALL])
     def test_explicit_all_scope_is_omitted(self, httpx_mock, client, scope):
         httpx_mock.add_response(
             url=f"{API_URL}/search/?q=emma&type=all&limit=20&offset=0",
@@ -236,11 +238,22 @@ class TestSearch:
 
         assert list(client.search("emma", scope=scope)) == []
 
-    @pytest.mark.parametrize("scope", ["identifier", "title", SearchScope.IDENTIFIER])
-    def test_scope_is_sent_on_every_page(self, httpx_mock, client, scope):
+    @pytest.mark.parametrize(
+        ("scope", "expected_scope"),
+        [
+            ("identifier", "identifier"),
+            ("title", "title"),
+            (SearchScope.IDENTIFIER, "identifier"),
+            ("Identifier", "identifier"),
+            ("TITLE", "title"),
+        ],
+    )
+    def test_scope_is_sent_on_every_page(
+        self, httpx_mock, client, scope, expected_scope
+    ):
         for offset in range(2):
             httpx_mock.add_response(
-                url=f"{API_URL}/search/?q=emma&type=all&scope={scope}&limit=1&offset={offset}",
+                url=f"{API_URL}/search/?q=emma&type=all&scope={expected_scope}&limit=1&offset={offset}",
                 json={"results": [{"uri": f"w{offset}"}], "total": 2},
             )
 
@@ -250,22 +263,13 @@ class TestSearch:
         ]
 
     @pytest.mark.parametrize("parameter", ["type", "scope"])
-    def test_invalid_search_parameter_is_rejected_by_api(
+    def test_invalid_search_parameter_fails_before_the_request(
         self, httpx_mock, client, parameter
     ):
-        query = (
-            "q=emma&type=invalid"
-            if parameter == "type"
-            else ("q=emma&type=all&scope=invalid")
-        )
-        httpx_mock.add_response(
-            url=f"{API_URL}/search/?{query}&limit=20&offset=0",
-            status_code=422,
-            json={"detail": [{"loc": ["query", parameter], "msg": "Invalid value"}]},
-        )
+        with pytest.raises(ValueError, match="invalid"):
+            client.search("emma", **{parameter: "invalid"})
 
-        with pytest.raises(ValidationError, match=f"query.{parameter}: Invalid value"):
-            client.search("emma", **{parameter: "invalid"}).first()
+        assert not httpx_mock.get_requests()
 
     def test_a_limit_over_the_apis_cap_fails_before_the_request(self, client):
         with pytest.raises(ValueError, match="100 or less"):
