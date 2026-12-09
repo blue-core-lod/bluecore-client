@@ -6,7 +6,7 @@ from typing import Annotated
 
 import typer
 
-from bluecore_client import SearchScope, SearchType
+from bluecore_client import SearchScope, SearchType, title_of, uri_of
 from bluecore_client.cli import paging, ui
 from bluecore_client.cli.context import client, die
 from bluecore_client.errors import BluecoreError
@@ -55,47 +55,10 @@ def register(app: typer.Typer) -> None:
                 client().search(query, type=type, scope=scope, limit=size),
                 all=all,
                 limit=limit,
-                emit=lambda item: records.add(_uri_of(item), _title_of(item)),
+                emit=lambda item: records.add(uri_of(item) or "", title_of(item) or ""),
                 noun="result",
                 json_key="results",
                 spinner=f"Searching for {query!r}" if query else "Listing",
             )
         except BluecoreError as error:
             die(error)
-
-
-def _uri_of(item: dict) -> str:
-    """The resource's URI, falling back to whatever identifier is present."""
-    return str(item.get("uri") or item.get("@id") or item.get("uuid") or "")
-
-
-def _title_of(item: dict) -> str:
-    """Dig the human-readable title out of the BIBFRAME structure.
-
-    In BIBFRAME the title is nested at ``title[0].mainTitle`` rather than being
-    a plain string, and compaction means any level might be a bare value
-    instead of a list. This is exactly the kind of thing people shouldn't have
-    to write, and the reason a friendlier accessor is worth adding later.
-    """
-    # Collection endpoints wrap the graph under "data"; a bare graph is itself.
-    embedded = item.get("data")
-    data = embedded if isinstance(embedded, dict) else item
-    titles = data.get("title") or data.get("mainTitle") or ""
-
-    if isinstance(titles, str):
-        return titles
-    if isinstance(titles, dict):
-        titles = [titles]
-    if isinstance(titles, list):
-        for entry in titles:
-            if isinstance(entry, str):
-                return entry
-            if isinstance(entry, dict):
-                main = entry.get("mainTitle")
-                if isinstance(main, list):
-                    main = main[0] if main else None
-                if isinstance(main, dict):
-                    main = main.get("@value")
-                if main:
-                    return str(main)
-    return ""

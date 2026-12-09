@@ -23,6 +23,7 @@ from bluecore_client.errors import (
 )
 from bluecore_client.pagination import Page, Pages
 from bluecore_client.resources.search import SearchScope, SearchType
+from bluecore_client.summaries import title_of, uri_of
 
 __all__ = [
     "APIError",
@@ -40,4 +41,6 @@ __all__ = [
     "SearchScope",
     "SearchType",
     "ValidationError",
+    "title_of",
+    "uri_of",
 ]
