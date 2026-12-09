@@ -339,9 +339,16 @@ Search returns a lazily-paged result set. Iterate it and pages are fetched as
 you reach them, so this is safe on a large result set:
 
 ```python
+from bluecore_client import title_of, uri_of
+
 for result in client.search("moon"):
-    print(result["uri"])
+    print(uri_of(result), title_of(result))
 ```
+
+Both helpers accept search results, collection results with a graph under
+`data`, and bare JSON-LD graphs. They return `None` for a missing value.
+`title_of` preserves an explicit empty title (`""`). `uri_of` checks `uri`,
+`@id`, and `uuid` in that order on the result before looking under `data`.
 
 Use `scope="title"` to search titles, or `scope="identifier"` for an exact
 identifier lookup. Prefix an identifier with `isbn:`, `issn:`, `lccn:`, or

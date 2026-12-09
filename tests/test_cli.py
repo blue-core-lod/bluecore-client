@@ -322,57 +322,6 @@ class TestUriArguments:
         assert result.exit_code == 0
 
 
-class TestTitleExtraction:
-    """BIBFRAME nests the title, and compaction makes its shape inconsistent.
-
-    In bluecore_api's own sample/batch-small.jsonld, one Work has `title` as a
-    dict and the next has it as a list, so both have to work.
-    """
-
-    def test_a_title_given_as_a_dict(self):
-        from bluecore_client.cli.commands.search import _title_of
-
-        assert _title_of({"title": {"mainTitle": "Le mal joli"}}) == "Le mal joli"
-
-    def test_a_title_given_as_a_list(self):
-        from bluecore_client.cli.commands.search import _title_of
-
-        assert _title_of({"title": [{"mainTitle": "Le mal joli"}]}) == "Le mal joli"
-
-    def test_a_title_nested_under_data(self):
-        from bluecore_client.cli.commands.search import _title_of
-
-        item = {"data": {"title": {"mainTitle": "Le mal joli"}}}
-        assert _title_of(item) == "Le mal joli"
-
-    def test_a_main_title_that_is_itself_a_list(self):
-        from bluecore_client.cli.commands.search import _title_of
-
-        assert _title_of({"title": [{"mainTitle": ["First", "Second"]}]}) == "First"
-
-    def test_a_main_title_wrapped_as_a_typed_literal(self):
-        from bluecore_client.cli.commands.search import _title_of
-
-        item = {"title": [{"mainTitle": {"@value": "Le mal joli"}}]}
-        assert _title_of(item) == "Le mal joli"
-
-    def test_no_title_at_all(self):
-        from bluecore_client.cli.commands.search import _title_of
-
-        assert _title_of({}) == ""
-
-    def test_a_title_that_is_already_a_string(self):
-        from bluecore_client.cli.commands.search import _title_of
-
-        assert _title_of({"title": "Le mal joli"}) == "Le mal joli"
-
-    def test_skips_an_empty_entry_to_find_a_real_title(self):
-        """The sample data really does contain empty title objects."""
-        from bluecore_client.cli.commands.search import _title_of
-
-        assert _title_of({"title": [{}, {"mainTitle": "Le mal joli"}]}) == "Le mal joli"
-
-
 class TestSearch:
     @pytest.mark.parametrize("option", ["--scope", "-s"])
     def test_identifier_scope(self, httpx_mock, token_response, option):
@@ -409,8 +358,7 @@ class TestSearch:
         result = invoke("search", "emma")
 
         assert result.exit_code == 0
-        assert "w1" in result.stdout
-        assert "Le mal joli" in result.stdout
+        assert "w1   Le mal joli" in result.stdout.splitlines()
 
     def test_search_with_no_matches_says_so(self, httpx_mock, token_response):
         token_response()
